@@ -5,7 +5,10 @@ import com.API.Patient.DTO.PatientPatchRequest;
 import com.API.Patient.DTO.PatientResponse;
 import com.API.Patient.DTO.PatientUpdateRequest;
 import com.API.Patient.Entity.Patient;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -25,4 +28,12 @@ public interface PatientService {
     PatientResponse patchPatient(Long id, PatientPatchRequest patientPatchRequest);
 
     void deletePatient(Long id);
+
+    Page<PatientResponse> searchPatients(
+            String query,
+            String gender,
+            LocalDate dobFrom,
+            LocalDate dobTo,
+            Pageable pageable
+    );
 }

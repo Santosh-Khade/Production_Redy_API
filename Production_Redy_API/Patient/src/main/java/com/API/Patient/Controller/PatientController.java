@@ -5,14 +5,27 @@ import com.API.Patient.DTO.PatientResponse;
 import com.API.Patient.DTO.PatientUpdateRequest;
 import com.API.Patient.Service.PatientService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.querydsl.QPageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+
 @RestController
 @RequestMapping("/api/patients")
 public class PatientController {
+
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id", "fullName", "dateOfBirth", "gender", "phone", "email"
+    );
 
     @Autowired
     private PatientService patientService;
@@ -24,8 +37,26 @@ public class PatientController {
     }
 
     @GetMapping
-    public ResponseEntity<List<PatientResponse>> getAll() {
-        return ResponseEntity.ok(patientService.getAllPatients());
+    public ResponseEntity<Page<PatientResponse>> getAll(@RequestParam(required = false) String query,
+                                                        @RequestParam(required = false) String gender,
+                                                        @RequestParam(required = false) LocalDate dobFrom,
+                                                        @RequestParam(required = false) LocalDate dobTo,
+                                                        @RequestParam(defaultValue = "0") int page,
+                                                        @RequestParam(defaultValue = "10") int size,
+                                                        @RequestParam(defaultValue = "id") String sortBy,
+                                                        @RequestParam(defaultValue = "asc") String direction) {
+        {
+            int safePage = Math.max(page, 0);
+            int safeSize = Math.min(Math.max(size, 1), 100);
+            String safeSortField = ALLOWED_SORT_FIELDS.contains(sortBy) ? sortBy : "id";
+            Sort.Direction sortDirection = "desc".equalsIgnoreCase(direction)
+                    ? Sort.Direction.DESC
+                    : Sort.Direction.ASC;
+
+            Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by(sortDirection, safeSortField));
+            Page<PatientResponse> result = patientService.searchPatients(query, gender, dobFrom, dobTo, pageable);
+            return ResponseEntity.ok(result);
+        }
     }
 
     @GetMapping("/{id}")

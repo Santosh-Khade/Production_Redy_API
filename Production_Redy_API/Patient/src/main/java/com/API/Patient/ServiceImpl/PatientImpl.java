@@ -9,9 +9,12 @@ import com.API.Patient.Entity.Patient;
 import com.API.Patient.Repository.PatientRepository;
 import com.API.Patient.Service.PatientService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -160,6 +163,40 @@ public class PatientImpl implements PatientService {
         patientRepository.delete(patient1);
 
     }
+
+    @Override
+    public Page<PatientResponse> searchPatients(String query, String gender, LocalDate dobFrom, LocalDate dobTo, Pageable pageable) {
+
+        Page<Patient> patients = patientRepository.findAll((root, criteriaQuery, criteriaBuilder) -> {
+            var predicates = criteriaBuilder.conjunction();
+
+            if (query != null && !query.isEmpty()) {
+                String likeQuery = "%" + query.toLowerCase() + "%";
+                predicates.getExpressions().add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("fullName")), likeQuery),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("email")), likeQuery),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("phone")), likeQuery)
+                ));
+            }
+
+            if (gender != null && !gender.isEmpty()) {
+                predicates.getExpressions().add(criteriaBuilder.equal(criteriaBuilder.lower(root.get("gender")), gender.toLowerCase()));
+            }
+
+            if (dobFrom != null) {
+                predicates.getExpressions().add(criteriaBuilder.greaterThanOrEqualTo(root.get("dateOfBirth"), dobFrom));
+            }
+
+            if (dobTo != null) {
+                predicates.getExpressions().add(criteriaBuilder.lessThanOrEqualTo(root.get("dateOfBirth"), dobTo));
+            }
+
+            return predicates;
+        }, pageable);
+
+        return patients.map(this::toResponse);
+    }
+
 
     private PatientResponse toResponse(Patient patient) {
         return new PatientResponse(
